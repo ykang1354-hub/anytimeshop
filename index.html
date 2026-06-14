@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickCart | 奢華選物點單與即時配送平台</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet.js CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Background Glow Effects -->
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+  <div class="bg-glow bg-glow-3"></div>
+
+  <!-- Global Application Wrapper -->
+  <div class="app-container">
+    
+    <!-- LEFT SIDE: Consumer Interface -->
+    <main class="consumer-panel">
+      <!-- Header -->
+      <header class="app-header">
+        <div class="brand-logo" onclick="switchView('shop')">
+          <span class="logo-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+          </span>
+          <span class="brand-name">QuickCart <span class="brand-tag">Select</span></span>
+        </div>
+        
+        <div class="search-bar-container" id="header-search-container">
+          <span class="search-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input type="text" id="search-input" placeholder="搜尋香氛、器皿、服飾..." oninput="handleSearch(event)">
+        </div>
+
+        <div class="header-actions">
+          <button class="icon-btn" onclick="toggleCartDrawer()" aria-label="購物車">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            <span class="badge" id="cart-count">0</span>
+          </button>
+          <div class="user-avatar">
+            <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Felix" alt="User Avatar">
+          </div>
+        </div>
+      </header>
+
+      <!-- VIEW 1: Product Catalog (Shop) -->
+      <section id="shop-view" class="content-view active">
+        <!-- Catalog Navigation / Hero Banner -->
+        <div class="hero-section glass-card">
+          <div class="hero-content">
+            <span class="hero-sub">Curated Lifestyle & Fashion</span>
+            <h1>極簡美學 • 智能配送</h1>
+            <p>探索精選高端香氛、藝術器皿與設計服飾，體驗全自動 GPS 軌跡追蹤的極速物流。</p>
+          </div>
+        </div>
+
+        <!-- Filter & Sorting Bar -->
+        <div class="catalog-controls">
+          <div class="category-tabs">
+            <button class="tab-btn active" onclick="filterCategory('all', this)">全部商品</button>
+            <button class="tab-btn" onclick="filterCategory('居家香氛', this)">居家香氛</button>
+            <button class="tab-btn" onclick="filterCategory('生活器皿', this)">生活器皿</button>
+            <button class="tab-btn" onclick="filterCategory('風格服飾', this)">風格服飾</button>
+            <button class="tab-btn" onclick="filterCategory('科技配件', this)">科技配件</button>
+          </div>
+          <div class="sorting-dropdown">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="6" x2="3" y2="6"/><line x1="15" y1="12" x2="9" y2="12"/><line x1="18" y1="18" x2="6" y2="18"/></svg>
+            <select id="sort-select" onchange="handleSort(event)">
+              <option value="default">預設排序</option>
+              <option value="price-asc">價格：低到高</option>
+              <option value="price-desc">價格：高到低</option>
+              <option value="rating">熱門評價</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Products Grid -->
+        <div class="products-grid" id="products-grid-container">
+          <!-- Dynamically populated by app.js -->
+        </div>
+      </section>
+
+      <!-- VIEW 2: Product Detail Page (Modal inside Left Side) -->
+      <div id="product-detail-modal" class="modal-overlay">
+        <div class="modal-content glass-card">
+          <button class="close-btn" onclick="closeProductDetail()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <div class="product-detail-body" id="modal-body-container">
+            <!-- Dynamically populated by app.js -->
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: Checkout Page -->
+      <section id="checkout-view" class="content-view">
+        <div class="view-header">
+          <button class="back-link-btn" onclick="switchView('shop')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            返回購物
+          </button>
+          <h2>訂單確認與結帳</h2>
+        </div>
+
+        <div class="checkout-layout">
+          <!-- Form Section -->
+          <form class="checkout-form" id="order-form" onsubmit="handlePlaceOrder(event)">
+            <!-- Delivery Info Card -->
+            <div class="form-card glass-card">
+              <h3>
+                <span class="step-num">1</span> 配送資訊
+              </h3>
+              <div class="form-grid">
+                <div class="form-group col-span-2">
+                  <label for="checkout-name">收件人姓名 *</label>
+                  <input type="text" id="checkout-name" required placeholder="請輸入收件人姓名" value="楊先生">
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="checkout-phone">聯絡電話 *</label>
+                  <input type="tel" id="checkout-phone" required placeholder="請輸入聯絡電話" value="0912-345-678">
+                </div>
+                <div class="form-group col-span-4">
+                  <label for="checkout-address">收件地址 *</label>
+                  <div class="select-address-wrapper">
+                    <input type="text" id="checkout-address" required placeholder="請輸入收件地址" value="台北市信義區信義路五段7號 (台北101大樓)">
+                    <span class="hint-label">模擬定位：信義區商業核心區</span>
+                  </div>
+                </div>
+                <div class="form-group col-span-4">
+                  <label for="checkout-notes">期望送達時間 & 備註</label>
+                  <select id="checkout-time-slot">
+                    <option value="now">立即送達 (最速配送)</option>
+                    <option value="evening">18:00 - 20:00</option>
+                    <option value="tomorrow">明日上午</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Signature Selection Card -->
+            <div class="form-card glass-card">
+              <h3>
+                <span class="step-num">2</span> 簽收機制選擇
+              </h3>
+              <p class="section-desc">系統送達包裹時，將依據此處選擇的方式進行簽收與核實。</p>
+              
+              <div class="signature-options-grid">
+                <!-- Option 1: Digital PIN -->
+                <label class="sig-option-card">
+                  <input type="radio" name="signatureType" value="pin" checked>
+                  <div class="sig-card-content">
+                    <div class="sig-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </div>
+                    <div class="sig-info">
+                      <h4>數位核實 PIN 碼</h4>
+                      <p>輸入訂單後四碼驗證，安全防盜。</p>
+                    </div>
+                  </div>
+                </label>
+
+                <!-- Option 2: Handwritten -->
+                <label class="sig-option-card">
+                  <input type="radio" name="signatureType" value="signature">
+                  <div class="sig-card-content">
+                    <div class="sig-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </div>
+                    <div class="sig-info">
+                      <h4>手寫實體簽名</h4>
+                      <p>於裝置螢幕上手寫親簽照片存檔。</p>
+                    </div>
+                  </div>
+                </label>
+
+                <!-- Option 3: Touchless -->
+                <label class="sig-option-card">
+                  <input type="radio" name="signatureType" value="contactless">
+                  <div class="sig-card-content">
+                    <div class="sig-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </div>
+                    <div class="sig-info">
+                      <h4>無接觸配送 (拍照留存)</h4>
+                      <p>放置門口或指定地點並拍照上傳存證。</p>
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Payment Info Card -->
+            <div class="form-card glass-card">
+              <h3>
+                <span class="step-num">3</span> 付款方式
+              </h3>
+              <div class="payment-tabs">
+                <div class="pay-tab active">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                  線上信用卡
+                </div>
+                <div class="pay-tab disabled">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"/><path d="M4 6v12c0 1.1.9 2 2 2h14v-4"/><path d="M18 12a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4v-6Z"/></svg>
+                  電子錢包 (Coming Soon)
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="form-group col-span-4">
+                  <label for="card-number">卡號</label>
+                  <input type="text" id="card-number" required placeholder="••••  ••••  ••••  4242" value="4242  4242  4242  4242">
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="card-expiry">到期日</label>
+                  <input type="text" id="card-expiry" required placeholder="MM / YY" value="12 / 28">
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="card-cvc">CVC</label>
+                  <input type="password" id="card-cvc" required placeholder="•••" value="123">
+                </div>
+              </div>
+            </div>
+            
+            <button type="submit" class="checkout-submit-btn">
+              <span>確認付款並下單</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+          </form>
+
+          <!-- Checkout Order Summary -->
+          <div class="checkout-summary glass-card">
+            <h3>商品清單</h3>
+            <div class="summary-items" id="summary-items-list">
+              <!-- Dynamically populated -->
+            </div>
+            <div class="coupon-section">
+              <div class="form-group">
+                <label for="coupon-input">套用優惠券</label>
+                <div class="coupon-input-wrapper">
+                  <input type="text" id="coupon-input" placeholder="請輸入折扣碼">
+                  <button type="button" class="apply-btn" onclick="applyCouponCode()">套用</button>
+                </div>
+                <span class="hint-label success-text" id="coupon-hint">輸入 QUICK20 可享 8 折優惠</span>
+              </div>
+            </div>
+            <div class="summary-calc">
+              <div class="calc-row">
+                <span>商品小計</span>
+                <span id="summary-subtotal">NT$ 0</span>
+              </div>
+              <div class="calc-row discount-row" id="summary-discount-row" style="display: none;">
+                <span>折扣折抵 (8折)</span>
+                <span id="summary-discount">-NT$ 0</span>
+              </div>
+              <div class="calc-row">
+                <span>外送平台服務費</span>
+                <span id="summary-fee">NT$ 80</span>
+              </div>
+              <div class="calc-row total-row">
+                <span>應付金額</span>
+                <span id="summary-total">NT$ 0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: Order Status Tracking Page -->
+      <section id="tracking-view" class="content-view">
+        <div class="view-header">
+          <h2>訂單即時配送追蹤</h2>
+          <span class="order-id-badge" id="tracking-order-id">訂單編號：QC-8349281</span>
+        </div>
+
+        <div class="tracking-layout">
+          <!-- Left: Map and Interactive Elements -->
+          <div class="tracking-main-content">
+            <!-- Map Container -->
+            <div class="map-wrapper glass-card">
+              <div id="leaflet-map-container"></div>
+              <div class="map-overlay-badge">
+                <span class="pulse-indicator"></span>
+                <span>即時定位追蹤中</span>
+              </div>
+            </div>
+
+            <!-- Signature interaction popup (Shows when delivery arrives) -->
+            <div id="signature-interaction-card" class="interaction-card glass-card hidden">
+              <!-- Content loaded dynamically based on chosen signature type -->
+              <div id="sig-pin-ui" class="sig-ui-section hidden">
+                <div class="sig-header">
+                  <div class="sig-title-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
+                  <h3>請輸入數位簽收驗證碼</h3>
+                </div>
+                <p>請輸入您的訂單編號末四碼以核實收貨。本訂單驗證碼為：<strong class="highlight-text" id="correct-pin-hint">1234</strong></p>
+                <div class="pin-input-group">
+                  <input type="text" maxlength="4" id="sig-pin-input" placeholder="請輸入 4 位密碼">
+                  <button class="primary-btn" onclick="verifyPinCode()">驗證收貨</button>
+                </div>
+                <span id="pin-error-msg" class="error-text"></span>
+              </div>
+
+              <div id="sig-canvas-ui" class="sig-ui-section hidden">
+                <div class="sig-header">
+                  <div class="sig-title-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </div>
+                  <h3>請在下方畫布進行手寫簽名</h3>
+                </div>
+                <p>配送員已抵達，請在下方方框中簽署收件人姓名。</p>
+                <div class="canvas-container">
+                  <canvas id="signature-canvas" width="450" height="150"></canvas>
+                  <button class="clear-canvas-btn" onclick="clearSignatureCanvas()">清除重簽</button>
+                </div>
+                <div class="sig-actions">
+                  <button class="primary-btn" onclick="submitCanvasSignature()">確認簽章完成</button>
+                </div>
+              </div>
+
+              <div id="sig-contactless-ui" class="sig-ui-section hidden">
+                <div class="sig-header">
+                  <div class="sig-title-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+                  </div>
+                  <h3>配送員已將包裹放置在指定地點</h3>
+                </div>
+                <p>已為您採取無接觸配送，請點擊下方按鈕預覽配送員上傳的門口包裹存證照片。</p>
+                <div class="photo-simulator-box">
+                  <div class="photo-placeholder" id="photo-preview-box">
+                    <span class="photo-placeholder-text">等待照片載入...</span>
+                  </div>
+                </div>
+                <div class="sig-actions">
+                  <button class="primary-btn" onclick="confirmContactlessDelivery()">確認已妥投並收貨</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Exception Alert Card -->
+            <div id="exception-alert-card" class="exception-card glass-card hidden">
+              <div class="exception-header">
+                <div class="exception-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <h3>配送異常警示</h3>
+              </div>
+              <p>我們在嘗試投遞時遇到困難：<span class="error-text" id="exception-reason-text">配送員無法聯絡到您 (撥打電話無人接聽)</span></p>
+              <div class="exception-actions">
+                <button class="primary-btn" onclick="resolveExceptionSimulation()">聯繫配送員並重新投遞</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Timeline and Order details -->
+          <div class="tracking-sidebar">
+            <!-- Delivery Status Timeline -->
+            <div class="timeline-card glass-card">
+              <h3>配送進度時間軸</h3>
+              <div class="timeline">
+                <div class="timeline-item" id="tl-step-pending">
+                  <div class="timeline-node">
+                    <div class="node-dot"></div>
+                  </div>
+                  <div class="timeline-content">
+                    <h4>已建立訂單</h4>
+                    <p class="time">11:05</p>
+                    <p class="desc">付款成功，等待商家接單中。</p>
+                  </div>
+                </div>
+
+                <div class="timeline-item" id="tl-step-preparing">
+                  <div class="timeline-node">
+                    <div class="node-dot"></div>
+                  </div>
+                  <div class="timeline-content">
+                    <h4>商家接單與包裝</h4>
+                    <p class="time">11:08</p>
+                    <p class="desc">商家已接單，正在精心打包商品並呼叫配送員。</p>
+                  </div>
+                </div>
+
+                <div class="timeline-item" id="tl-step-transit">
+                  <div class="timeline-node">
+                    <div class="node-dot"></div>
+                  </div>
+                  <div class="timeline-content">
+                    <h4>配送員派送中</h4>
+                    <p class="time">--:--</p>
+                    <p class="desc">配送員已前往商家取貨並開始配送。</p>
+                  </div>
+                </div>
+
+                <div class="timeline-item" id="tl-step-arrived">
+                  <div class="timeline-node">
+                    <div class="node-dot"></div>
+                  </div>
+                  <div class="timeline-content">
+                    <h4>配送員抵達</h4>
+                    <p class="time">--:--</p>
+                    <p class="desc">配送員已送達目的地，等待簽收。</p>
+                  </div>
+                </div>
+
+                <div class="timeline-item" id="tl-step-completed">
+                  <div class="timeline-node">
+                    <div class="node-dot"></div>
+                  </div>
+                  <div class="timeline-content">
+                    <h4>訂單已完成</h4>
+                    <p class="time">--:--</p>
+                    <p class="desc">簽收驗證成功，感謝您的購買！</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Driver Detail Card -->
+            <div class="driver-card glass-card" id="tracking-driver-card">
+              <div class="driver-info-header">
+                <div class="driver-photo">
+                  <img src="https://api.dicebear.com/7.x/bottts/svg?seed=driver-jack" alt="Rider Avatar" id="driver-avatar-img">
+                </div>
+                <div class="driver-meta">
+                  <h4 id="driver-name-text">配送專員：傑克 (Jack)</h4>
+                  <div class="driver-rating">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" class="star-icon"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                    <span id="driver-rating-text">4.95 (高星配送員)</span>
+                  </div>
+                </div>
+              </div>
+              <div class="driver-stats">
+                <div class="stat-col">
+                  <span class="stat-val" id="driver-eta-text">-- 分鐘</span>
+                  <span class="stat-lbl">預計送達</span>
+                </div>
+                <div class="stat-col">
+                  <span class="stat-val" id="driver-dist-text">-- km</span>
+                  <span class="stat-lbl">剩餘距離</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Order Tracking Summary list -->
+            <div class="tracking-summary-card glass-card">
+              <h4 onclick="toggleTrackingItems()" class="collapsible-header">
+                <span>商品明細</span>
+                <span class="collapse-arrow">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </h4>
+              <div id="tracking-summary-list" class="collapsible-content">
+                <!-- Dynamically populated -->
+              </div>
+            </div>
+            
+            <button class="primary-btn action-btn text-center hidden" id="tracking-review-btn" onclick="openReviewModal()">
+              評價本次配送與商品
+            </button>
+            <button class="secondary-btn action-btn text-center hidden" id="tracking-refund-btn" onclick="requestRefund()">
+              申請售後退貨/退款
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: Review Modal -->
+      <div id="review-modal" class="modal-overlay">
+        <div class="modal-content glass-card review-modal-content">
+          <button class="close-btn" onclick="closeReviewModal()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <h2>感謝您的訂購！請給予我們評價</h2>
+          <form onsubmit="submitReview(event)">
+            <div class="review-group">
+              <label>配送專員服務評價</label>
+              <div class="star-rating" data-type="driver">
+                <span class="star" onclick="rateStar(this, 1)">★</span>
+                <span class="star" onclick="rateStar(this, 2)">★</span>
+                <span class="star" onclick="rateStar(this, 3)">★</span>
+                <span class="star" onclick="rateStar(this, 4)">★</span>
+                <span class="star" onclick="rateStar(this, 5)">★</span>
+              </div>
+            </div>
+            <div class="review-group">
+              <label>商品品質與包裝評價</label>
+              <div class="star-rating" data-type="product">
+                <span class="star" onclick="rateStar(this, 1)">★</span>
+                <span class="star" onclick="rateStar(this, 2)">★</span>
+                <span class="star" onclick="rateStar(this, 3)">★</span>
+                <span class="star" onclick="rateStar(this, 4)">★</span>
+                <span class="star" onclick="rateStar(this, 5)">★</span>
+              </div>
+            </div>
+            <div class="review-group">
+              <label for="review-text">寫下您的回饋意見</label>
+              <textarea id="review-text" rows="3" placeholder="說說看您對本次點單體驗滿意的地方..."></textarea>
+            </div>
+            <button type="submit" class="primary-btn w-full">送出評價</button>
+          </form>
+        </div>
+      </div>
+      
+      <!-- Drawer: Shopping Cart -->
+      <div id="cart-drawer-overlay" class="drawer-overlay" onclick="toggleCartDrawer()"></div>
+      <div id="cart-drawer" class="cart-drawer glass-card">
+        <div class="drawer-header">
+          <h3>購物車內容</h3>
+          <button class="close-btn" onclick="toggleCartDrawer()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="drawer-body" id="cart-drawer-items">
+          <!-- Dynamically populated -->
+        </div>
+        <div class="drawer-footer">
+          <div class="drawer-total-row">
+            <span>小計金額:</span>
+            <span id="cart-drawer-subtotal">NT$ 0</span>
+          </div>
+          <button class="primary-btn w-full checkout-btn" onclick="proceedToCheckout()">
+            前往結帳付款
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDE: Semi-automatic Simulator Panel -->
+    <aside class="simulator-panel glass-card">
+      <div class="simulator-header">
+        <span class="sim-badge">LOGISTICS SIMULATOR</span>
+        <h3>QuickCart 系統模擬控制台</h3>
+        <p class="sim-desc">此面板代表後台與物流調度系統。下單後，請透過此處手動推進配送流程與觸發事件。</p>
+      </div>
+
+      <div class="sim-section">
+        <h4>訂單狀態流控制</h4>
+        
+        <div class="sim-status-wrapper">
+          <span class="sim-label">當前訂單狀態:</span>
+          <span class="sim-val status-badge-inline" id="sim-current-status-badge">尚未下單</span>
+        </div>
+
+        <div class="sim-controls-grid">
+          <!-- Phase 1 -->
+          <button class="sim-btn" id="btn-sim-merchant" onclick="simMerchantPack()" disabled>
+            <div class="btn-num">1</div>
+            <div class="btn-text">商家接單並打包出貨</div>
+          </button>
+          
+          <!-- Phase 2 -->
+          <button class="sim-btn" id="btn-sim-assign" onclick="simAssignDriver()" disabled>
+            <div class="btn-num">2</div>
+            <div class="btn-text">系統指派外送員</div>
+          </button>
+
+          <!-- Phase 3 -->
+          <button class="sim-btn" id="btn-sim-pickup" onclick="simDriverPickup()" disabled>
+            <div class="btn-num">3</div>
+            <div class="btn-text">外送員抵達商家取貨</div>
+          </button>
+
+          <!-- Phase 4 (Transit movement) -->
+          <div class="sim-group col-span-2">
+            <div class="sim-row">
+              <button class="sim-btn inline-btn" id="btn-sim-tick" onclick="simDriveTick()" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+                行駛一步 (Tick)
+              </button>
+              <button class="sim-btn inline-btn" id="btn-sim-auto" onclick="toggleSimAutoDrive()" disabled>
+                <span class="auto-pulse hidden" id="auto-pulse-dot"></span>
+                <span id="auto-drive-text">開啟自動行駛</span>
+              </button>
+            </div>
+          </div>
+          
+          <!-- Phase 5 (Arrived) -->
+          <button class="sim-btn col-span-2" id="btn-sim-arrived" onclick="simDriverArrive()" disabled>
+            <div class="btn-num">4</div>
+            <div class="btn-text">配送專員抵達目的地</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="sim-section">
+        <h4>物流異常事件模擬</h4>
+        <div class="sim-controls-grid">
+          <button class="sim-btn danger-btn col-span-2" id="btn-sim-exception" onclick="simTriggerException()" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            觸發配送異常（聯絡不到用戶）
+          </button>
+        </div>
+      </div>
+
+      <div class="sim-section flex-grow">
+        <h4>系統即時運作日誌 (Logs)</h4>
+        <div class="sim-log-console" id="sim-log-console-container">
+          <div class="log-entry system">[系統] 控制台已啟動。等待使用者在左側選購商品並完成下單。</div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Leaflet.js -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- Application JS files -->
+  <script src="products.js"></script>
+  <script src="simulator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
